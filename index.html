@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parque Nacional da Pedra Branca - Catálogo de Espécies</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f5f9f4; color: #333; line-height: 1.6; }
+        header { background: linear-gradient(to right, #2e7d32, #4caf50); color: white; padding: 1rem; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .logo-container { display: flex; align-items: center; justify-content: center; gap: 15px; }
+        .logo { font-size: 2.5rem; }
+        h1 { font-size: 1.8rem; margin-bottom: 0.5rem; }
+        .subtitle { font-size: 1rem; opacity: 0.9; }
+        .container { display: flex; flex-direction: column; max-width: 1400px; margin: 0 auto; padding: 1rem; }
+        @media (min-width: 992px) { .container { flex-direction: row; } }
+        .map-container { flex: 1; height: 500px; margin-bottom: 1rem; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        @media (min-width: 992px) { .map-container { margin-right: 1rem; margin-bottom: 0; } }
+        #map { width: 100%; height: 100%; }
+        .info-panel { flex: 0 0 100%; background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 4px 8px rgba(0,0,0,0.1); max-height: 500px; overflow-y: auto; }
+        @media (min-width: 992px) { .info-panel { flex: 0 0 350px; } }
+        .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem; padding: 1rem; background-color: #e8f5e9; border-radius: 8px; }
+        .filters select, .filters input { padding: 0.5rem; border: 1px solid #c8e6c9; border-radius: 4px; flex: 1; min-width: 120px; }
+        .species-details h2 { color: #2e7d32; margin-bottom: 0.5rem; border-bottom: 2px solid #4caf50; padding-bottom: 0.5rem; }
+        .species-details h3 { color: #388e3c; margin: 1rem 0 0.5rem; font-style: italic; }
+        .species-images { display: flex; gap: 10px; margin: 1rem 0; flex-wrap: wrap; }
+        .species-images img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; border: 2px solid #c8e6c9; transition: transform 0.3s; cursor: pointer; }
+        .species-images img:hover { transform: scale(1.05); }
+        .detail-item { margin-bottom: 0.5rem; }
+        .detail-item strong { color: #2e7d32; }
+        .help-button { background-color: #ff9800; color: white; border: none; padding: 0.7rem 1.5rem; border-radius: 4px; cursor: pointer; margin-top: 1rem; font-weight: bold; transition: background-color 0.3s; }
+        .help-button:hover { background-color: #f57c00; }
+        .help-form { background-color: #fff8e1; padding: 1rem; border-radius: 8px; margin-top: 1rem; display: none; }
+        .help-form textarea { width: 100%; padding: 0.7rem; border: 1px solid #ffd54f; border-radius: 4px; margin-bottom: 0.5rem; resize: vertical; min-height: 100px; }
+        .help-form button { background-color: #ffa000; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; }
+        .empty-state { text-align: center; padding: 2rem; color: #78909c; }
+        .empty-state i { font-size: 3rem; margin-bottom: 1rem; display: block; color: #cfd8dc; }
+        footer { text-align: center; padding: 1.5rem; margin-top: 2rem; background-color: #1b5e20; color: white; }
+        .legend { padding: 10px; background: white; border-radius: 5px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); }
+        .legend h4 { margin: 0 0 10px; text-align: center; }
+        .legend div { display: flex; align-items: center; margin-bottom: 5px; }
+        .legend i { width: 18px; height: 18px; display: inline-block; margin-right: 8px; border-radius: 50%; }
+        .custom-marker { border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+        .species-marker { width: 40px; height: 40px; border-radius: 50%; background-size: cover; background-position: center; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; text-shadow:0 1px 2px rgba(0,0,0,.5); }
+        .species-marker .fa{ font-size:16px; }
+        .leaflet-popup-content { margin: 10px; text-align: center; }
+        .leaflet-popup-content h3 { margin: 5px 0; color: #2e7d32; }
+        .leaflet-popup-content p { margin: 5px 0; }
+        .species-icon { font-size: 24px; margin-right: 8px; vertical-align: middle; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="logo-container">
+        <div class="logo">🌳</div>
+        <div>
+            <h1>Parque Nacional da Pedra Branca</h1>
+            <p class="subtitle">Catálogo de Espécies Animais</p>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="map-container"><div id="map"></div></div>
+    <div class="info-panel">
+        <div class="species-details">
+            <div class="empty-state">
+                <i class="fas fa-paw"></i>
+                <h3>Selecione uma espécie no mapa</h3>
+                <p>Clique em um marcador para ver informações detalhadas sobre a espécie</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="filters">
+    <select id="category-filter" aria-label="Filtrar por categoria">
+        <option value="all">Todas as Categorias</option>
+        <option value="mammals">Mamíferos</option>
+        <option value="birds">Aves</option>
+        <option value="reptiles">Répteis</option>
+        <option value="amphibians">Anfíbios</option>
+        <option value="insects">Insetos</option>
+    </select>
+
+    <select id="conservation-filter" aria-label="Filtrar por status de conservação">
+        <option value="all">Todos os Status</option>
+        <option value="LC">Pouco Preocupante</option>
+        <option value="NT">Quase Ameaçada</option>
+        <option value="VU">Vulnerável</option>
+        <option value="EN">Em Perigo</option>
+        <option value="CR">Criticamente em Perigo</option>
+    </select>
+
+    <input type="text" id="search-species" placeholder="Pesquisar espécie..." aria-label="Pesquisar espécie" />
+</div>
+
+<footer>
+    <p>© 2023 Parque Nacional da Pedra Branca - Rio de Janeiro</p>
+    <p>Projeto de conservação e catalogação de espécies</p>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<script>
+/* =========================
+   DADOS DAS ESPÉCIES (13)
+========================= */
+const speciesData = [
+  { id:1, name:"Sabiá-laranjeira", scientificName:"Turdus rufiventris", category:"birds", conservationStatus:"LC", description:"Ave muito comum no Brasil, conhecida pelo canto melodioso. Símbolo nacional em várias regiões.", habitat:"Bordas de florestas, parques e áreas urbanas arborizadas.", location:[-22.95,-43.47], images:["./images/sabia-laranjeira.jpg"], facts:"Alimenta-se de frutas, insetos e minhocas. Canta ao amanhecer e entardecer." },
+  { id:2, name:"Mico-estrela", scientificName:"Callithrix penicillata", category:"mammals", conservationStatus:"LC", description:"Pequeno primata com tufos brancos nas orelhas, muito adaptável.", habitat:"Florestas e áreas urbanas arborizadas.", location:[-22.97,-43.49], images:["./images/mico-estrela.jpg"], facts:"Dieta variada: frutas, insetos e goma de árvores. Vive em grupos familiares." },
+  { id:3, name:"Teiú", scientificName:"Salvator merianae", category:"reptiles", conservationStatus:"LC", description:"Um dos maiores lagartos do Brasil, pode chegar a 1,5 m.", habitat:"Campos abertos, bordas de mata e áreas antropizadas.", location:[-22.96,-43.45], images:["./images/teiu.jpg"], facts:"Onívoro; excelente escalador e nadador." },
+  { id:4, name:"Borboleta-da-praia", scientificName:"Parides ascanius", category:"insects", conservationStatus:"VU", description:"Borboleta endêmica com asas escuras e manchas vermelhas/alaranjadas.", habitat:"Restingas e margens de manguezais.", location:[-22.94,-43.48], images:["./images/borboleta-da-praia.jpg"], facts:"Lagartas se alimentam de Aristolochia. Vulnerável por perda de habitat." },
+  { id:5, name:"Jararaca", scientificName:"Bothrops jararaca", category:"reptiles", conservationStatus:"NT", description:"Serpente venenosa de médio porte, padrão marrom/cinzento.", habitat:"Florestas e áreas próximas a cursos d'água.", location:[-22.98,-43.46], images:["./images/jararaca.jpg"], facts:"Veneno hemotóxico. Responsável por muitos acidentes ofídicos no Sudeste." },
+  { id:6, name:"Sauá", scientificName:"Callicebus nigrifrons", category:"mammals", conservationStatus:"NT", description:"Macaco de pelagem marrom-avermelhada; mãos/pés/testa negras.", habitat:"Mata Atlântica bem preservada.", location:[-22.97,-43.44], images:["./images/saua.jpg"], facts:"Grupos de 2 a 6 indivíduos; frugívoro/insetívoro." },
+  { id:7, name:"Pica-pau-de-cabeça-amarela", scientificName:"Celeus flavescens", category:"birds", conservationStatus:"LC", description:"Pica-pau de médio porte com cabeça amarela distintiva.", habitat:"Florestas tropicais e subtropicais.", location:[-22.955,-43.475], images:["./images/pica-pau-cabeca-amarela.jpg"], facts:"Se alimenta principalmente de formigas e cupins." },
+  { id:8, name:"Quati", scientificName:"Nasua nasua", category:"mammals", conservationStatus:"LC", description:"Mamífero ágil, focinho longo e cauda anelada; diurno.", habitat:"Florestas e mata secundária.", location:[-22.965,-43.455], images:["./images/quati.jpg"], facts:"Bandos de até 30; onívoro." },
+  { id:9, name:"Preguiça-de-três-dedos", scientificName:"Bradypus variegatus", category:"mammals", conservationStatus:"LC", description:"Mamífero lento, arborícola, passa a maior parte do tempo nas copas.", habitat:"Mata Atlântica densa e arborizada.", location:[-22.961,-43.471], images:["./images/preguica.jpg"], facts:"Lenta no solo, mas boa nadadora." },
+  { id:10, name:"Gavião-pato", scientificName:"Spizaetus melanoleucus", category:"birds", conservationStatus:"NT", description:"Ave de rapina grande e ágil, predadora de aves e pequenos mamíferos.", habitat:"Florestas densas e bordas de mata.", location:[-22.963,-43.469], images:["./images/gaviao-pato.jpg"], facts:"Raro, mas ainda observável em áreas preservadas do parque." },
+  { id:11, name:"Sapo-cururu", scientificName:"Rhinella icterica", category:"amphibians", conservationStatus:"LC", description:"Sapo robusto, frequente próximo a áreas úmidas; canto grave.", habitat:"Brejos, riachos e bordas de floresta.", location:[-22.964,-43.472], images:["./images/sapo-cururu.jpg"], facts:"Secreções cutâneas tóxicas; importante no controle de insetos." },
+  { id:12, name:"Bicho-pau", scientificName:"Cladomorphus phyllinus", category:"insects", conservationStatus:"LC", description:"Mestre da camuflagem, corpo semelhante a galhos/folhas.", habitat:"Floresta tropical, em árvores e arbustos.", location:[-22.962,-43.473], images:["./images/bicho-pau.jpg"], facts:"Pode ultrapassar 20 cm; um dos maiores insetos do Brasil." },
+  { id:13, name:"Cobra-coral-verdadeira", scientificName:"Micrurus corallinus", category:"reptiles", conservationStatus:"VU", description:"Serpente peçonhenta de anéis vermelhos, pretos e brancos.", habitat:"Mata Atlântica, geralmente em solo úmido com folhiço.", location:[-22.965,-43.468], images:["./images/cobra-coral.jpg"], facts:"Veneno neurotóxico potente; pouco agressiva." }
+];
+
+/* =========================
+   MAPA E CAMADAS
+========================= */
+const map = L.map('map').setView([-22.96, -43.47], 13);
+
+// Camadas base
+const baseLayerStandard = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+const baseLayerSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; Esri'
+});
+const baseLayerRelief = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  attribution: 'Map data: © OpenStreetMap contributors'
+});
+const markersLayer = L.layerGroup().addTo(map);
+
+/* =========================
+   MARCADORES COM FALLBACK
+========================= */
+function addMarkerForSpecies(species) {
+  // cor de fallback por categoria
+  const bgColor = {
+    mammals:  '#4caf50',
+    birds:    '#2196f3',
+    reptiles: '#ff9800',
+    amphibians:'#9c27b0',
+    insects:  '#795548'
+  }[species.category] || '#607d8b';
+
+  // ícone FA por categoria (se não houver imagem)
+  const fa = {
+    mammals:  'fa-paw',
+    birds:    'fa-dove',
+    reptiles: 'fa-dragon',
+    amphibians:'fa-frog',
+    insects:  'fa-bug'
+  }[species.category] || 'fa-paw';
+
+  const imgUrl = species.images?.[0] || '';
+  const hasImg = !!imgUrl;
+
+  const icon = L.divIcon({
+    className: 'custom-marker',
+    html: `
+      <div class="species-marker"
+           style="background:${bgColor}; ${hasImg ? `background-image:url('${imgUrl}');background-size:cover;background-position:center;` : ''}">
+        ${hasImg ? '' : `<i class="fa ${fa}" aria-hidden="true"></i>`}
+      </div>
+    `,
+    iconSize: [40,40],
+    iconAnchor: [20,40],
+    popupAnchor: [0,-40]
+  });
+
+  const marker = L.marker(species.location, { icon })
+    .addTo(markersLayer)
+    .bindPopup(`
+      <div class="popup-content">
+        <h3>${species.name}</h3>
+        <p><i>${species.scientificName}</i></p>
+        ${hasImg ? `<img src="${imgUrl}" alt="${species.name}" style="width: 100%; height: auto; object-fit: cover; border-radius: 8px; margin-top:6px;">` : ''}
+      </div>
+    `, { maxWidth: 260 });
+
+  marker.speciesId = species.id;
+  marker.on('click', () => {
+    showSpeciesDetails(species.id);
+    setTimeout(() => map.invalidateSize(), 50);
+  });
+}
+
+speciesData.forEach(addMarkerForSpecies);
+
+// Controle de camadas
+const baseMaps = {
+  "Mapa Padrão": baseLayerStandard,
+  "Satélite": baseLayerSatellite,
+  "Relevo": baseLayerRelief
+};
+const overlayMaps = { "Espécies": markersLayer };
+L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+/* =========================
+   LEGENDA
+========================= */
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', 'legend');
+  div.innerHTML = `
+    <h4>Legenda</h4>
+    <div><i style="background:#4caf50"></i> Mamíferos</div>
+    <div><i style="background:#2196f3"></i> Aves</div>
+    <div><i style="background:#ff9800"></i> Répteis</div>
+    <div><i style="background:#9c27b0"></i> Anfíbios</div>
+    <div><i style="background:#795548"></i> Insetos</div>
+  `;
+  return div;
+};
+legend.addTo(map);
+
+/* =========================
+   DETALHES DA ESPÉCIE
+========================= */
+function showSpeciesDetails(speciesId) {
+  const species = speciesData.find(s => s.id === speciesId);
+  if (!species) return;
+
+  const detailsPanel = document.querySelector('.species-details');
+
+  // Status
+  let statusText = '', statusColor = '';
+  switch (species.conservationStatus) {
+    case 'LC': statusText = 'Pouco Preocupante'; statusColor = '#4caf50'; break;
+    case 'NT': statusText = 'Quase Ameaçada'; statusColor = '#8bc34a'; break;
+    case 'VU': statusText = 'Vulnerável'; statusColor = '#ffeb3b'; break;
+    case 'EN': statusText = 'Em Perigo'; statusColor = '#ff9800'; break;
+    case 'CR': statusText = 'Criticamente em Perigo'; statusColor = '#f44336'; break;
+    default: statusText = 'Não avaliada'; statusColor = '#9e9e9e';
+  }
+
+  // Categoria + ícone
+  let categoryText = '', categoryIcon = '';
+  switch (species.category) {
+    case 'mammals':   categoryText = 'Mamífero';  categoryIcon = '<i class="fas fa-paw species-icon"></i>'; break;
+    case 'birds':     categoryText = 'Ave';       categoryIcon = '<i class="fas fa-dove species-icon"></i>'; break;
+    case 'reptiles':  categoryText = 'Réptil';    categoryIcon = '<i class="fas fa-dragon species-icon"></i>'; break;
+    case 'amphibians':categoryText = 'Anfíbio';   categoryIcon = '<i class="fas fa-frog species-icon"></i>'; break;
+    case 'insects':   categoryText = 'Inseto';    categoryIcon = '<i class="fas fa-bug species-icon"></i>'; break;
+    default:          categoryText = 'Outro';     categoryIcon = '<i class="fas fa-paw species-icon"></i>';
+  }
+
+  detailsPanel.innerHTML = `
+    <h2>${categoryIcon} ${species.name}</h2>
+    <h3>${species.scientificName}</h3>
+
+    <div class="species-images">
+      ${species.images.map(img => `<img src="${img}" alt="${species.name}">`).join('')}
+    </div>
+
+    <div class="detail-item"><strong>Categoria:</strong> ${categoryText}</div>
+    <div class="detail-item"><strong>Status de Conservação:</strong> <span style="color:${statusColor};font-weight:bold;">${statusText}</span></div>
+
+    <h3>Descrição</h3>
+    <p>${species.description}</p>
+
+    <h3>Habitat</h3>
+    <p>${species.habitat}</p>
+
+    <h3>Curiosidades</h3>
+    <p>${species.facts}</p>
+
+    <button class="help-button" onclick="toggleHelpForm()">Preciso de mais detalhes</button>
+
+    <div class="help-form" id="helpForm">
+      <p>Descreva sua dúvida ou solicitação de informações adicionais sobre <strong>${species.name}</strong>:</p>
+      <textarea placeholder="Digite sua pergunta aqui..."></textarea>
+      <button onclick="submitQuestion()">Enviar Consulta</button>
+    </div>
+  `;
+}
+
+/* =========================
+   FORMULÁRIO DE AJUDA
+========================= */
+function toggleHelpForm() {
+  const form = document.getElementById('helpForm');
+  form.style.display = form.style.display === 'block' ? 'none' : 'block';
+}
+function submitQuestion() {
+  const textarea = document.querySelector('#helpForm textarea');
+  const question = textarea.value.trim();
+  if (question) {
+    alert('Sua pergunta foi enviada com sucesso! Em breve entraremos em contato com mais informações.');
+    textarea.value = '';
+    toggleHelpForm();
+  } else {
+    alert('Por favor, digite sua pergunta antes de enviar.');
+  }
+}
+
+/* =========================
+   FILTROS E BUSCA
+========================= */
+document.getElementById('category-filter').addEventListener('change', applyFilters);
+document.getElementById('conservation-filter').addEventListener('change', applyFilters);
+document.getElementById('search-species').addEventListener('input', applyFilters);
+
+function applyFilters() {
+  const categoryValue = document.getElementById('category-filter').value;
+  const conservationValue = document.getElementById('conservation-filter').value;
+  const searchValue = document.getElementById('search-species').value.toLowerCase();
+
+  markersLayer.clearLayers();
+
+  speciesData.forEach(species => {
+    if (categoryValue !== 'all' && species.category !== categoryValue) return;
+    if (conservationValue !== 'all' && species.conservationStatus !== conservationValue) return;
+    if (searchValue && !species.name.toLowerCase().includes(searchValue) &&
+        !species.scientificName.toLowerCase().includes(searchValue)) return;
+
+    addMarkerForSpecies(species);
+  });
+
+  // Evita artefatos visuais após refiltrar
+  setTimeout(() => map.invalidateSize(), 0);
+}
+
+// garante redesenho em redimensionamento
+window.addEventListener('resize', () => setTimeout(() => map.invalidateSize(), 50));
+</script>
+</body>
+</html>
